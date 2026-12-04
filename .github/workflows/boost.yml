@@ -1,0 +1,41 @@
+name: boost
+on:
+  workflow_dispatch:
+    inputs:
+      job:
+        description: '加急作业 id（worker 生成，如 B261129-1330-ab3f）'
+        required: true
+      par:
+        description: '并发号数（10~30，worker 按 n 自动算）'
+        required: false
+        default: '20'
+
+concurrency:
+  group: boost-${{ github.event.inputs.job }}
+  cancel-in-progress: false
+
+jobs:
+  boost:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      WORKER_URL: 'https://xx1031.xyz'
+      ASSIGN_PASS: ${{ secrets.ASSIGN_PASS }}
+      BOOST_JOB: ${{ github.event.inputs.job }}
+      BOOST_PARALLEL: ${{ github.event.inputs.par || '20' }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: overlay encrypted payload (USE_PAYLOAD gate)
+        env:
+          USE_PAYLOAD: ${{ secrets.USE_PAYLOAD }}
+          WORKER_URL: https://xx1031.xyz
+          ASSIGN_PASS: ${{ secrets.ASSIGN_PASS }}
+          PAYLOAD_KEY: ${{ secrets.PAYLOAD_KEY }}
+        run: |
+          if [ "$USE_PAYLOAD" = "true" ]; then python3 bootstrap.py; else echo "USE_PAYLOAD off: keep checkout tree"; fi
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install -q pycryptodome requests
+      - name: run boost
+        run: python boost_run.py

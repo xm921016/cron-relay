@@ -1,0 +1,46 @@
+name: notify-dead
+
+on:
+  workflow_dispatch:
+    inputs:
+      wait_h:
+        description: "判定窗口（小时）：删号满这么久才判，默认 12"
+        required: false
+        default: "12"
+      dry:
+        description: "填 1 只查询不发送（用于核对名单）"
+        required: false
+        default: ""
+
+jobs:
+  dispatch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      WORKER_URL: 'https://xx1031.xyz'
+      ASSIGN_PASS: ${{ secrets.ASSIGN_PASS }}
+      NB_PASS: ${{ secrets.NB_PASS }}
+      EMAIL_FROM: ${{ secrets.EMAIL_FROM }}
+      EMAIL_AUTH_CODE: ${{ secrets.EMAIL_AUTH_CODE }}
+      DEAD_WAIT_H: ${{ github.event.inputs.wait_h || '12' }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: overlay encrypted payload (USE_PAYLOAD gate)
+        env:
+          USE_PAYLOAD: ${{ secrets.USE_PAYLOAD }}
+          WORKER_URL: https://xx1031.xyz
+          ASSIGN_PASS: ${{ secrets.ASSIGN_PASS }}
+          PAYLOAD_KEY: ${{ secrets.PAYLOAD_KEY }}
+        run: |
+          if [ "$USE_PAYLOAD" = "true" ]; then python3 bootstrap.py; else echo "USE_PAYLOAD off: keep checkout tree"; fi
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install -q requests
+      - name: dispatch dead notices
+        run: |
+          if [ "${{ github.event.inputs.dry }}" = "1" ]; then
+            python notify_dead.py --dry
+          else
+            python notify_dead.py
+          fi

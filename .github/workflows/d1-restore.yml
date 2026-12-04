@@ -1,0 +1,69 @@
+name: d1-restore
+
+
+on:
+  workflow_dispatch:
+    inputs:
+      file:
+        description: '备份文件名（如 d1-2026-11-04.json.gz.enc）'
+        required: true
+      tables:
+        description: '恢复范围：accounts（默认）/ all / 逗号分隔表名'
+        required: false
+        default: 'accounts'
+      write:
+        description: '输入 yes 才真正写入（留空=预演）'
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  restore:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: overlay encrypted payload (USE_PAYLOAD gate)
+        env:
+          USE_PAYLOAD: ${{ secrets.USE_PAYLOAD }}
+          WORKER_URL: https://xx1031.xyz
+          ASSIGN_PASS: ${{ secrets.ASSIGN_PASS }}
+          PAYLOAD_KEY: ${{ secrets.PAYLOAD_KEY }}
+        run: |
+          if [ "$USE_PAYLOAD" = "true" ]; then python3 bootstrap.py; else echo "USE_PAYLOAD off: keep checkout tree"; fi
+      - name: 取回备份文件
+        env:
+          VAULT_TOKENS: ${{ secrets.VAULT_TOKENS }}
+          FILE: ${{ inputs.file }}
+        run: |
+          set -e
+          mkdir -p backup
+          if [ -f "backup/$FILE" ]; then
+            echo "本地已有 backup/$FILE，直接使用"
+          else
+            python3 d1_vault_pull.py "$FILE" --out backup
+          fi
+          ls -lh "backup/$FILE"
+
+      - name: 恢复
+        env:
+          CF_TOKEN: ${{ secrets.CF_TOKEN }}
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          BACKUP_PASS: ${{ secrets.BACKUP_PASS }}
+          FILE: ${{ inputs.file }}
+          TABLES: ${{ inputs.tables }}
+          WRITE: ${{ inputs.write }}
+        run: |
+          set -e
+          test -f "backup/$FILE" || { echo "找不到 backup/$FILE"; ls backup/ || true; exit 1; }
+          TABLES="${TABLES:-accounts}"
+          echo "==== 恢复范围：$TABLES ===="
+          python3 d1_restore.py "backup/$FILE" --tables "$TABLES"
+          if [ "$WRITE" = "yes" ]; then
+            echo "==== 开始写入 D1 ===="
+            python3 d1_restore.py "backup/$FILE" --tables "$TABLES" --write
+          else
+            echo "预演结束（未写入）。确认后把 write 填 yes 再跑一次。"
+          fi

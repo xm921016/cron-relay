@@ -1,0 +1,77 @@
+name: server-expiry-reminder
+
+on:
+  schedule:
+    - cron: '33 0 * * *'
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "填 1 强制发一封（窗口外也发，测试用）"
+        required: false
+        default: ""
+
+jobs:
+  remind:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      EMAIL_FROM: ${{ secrets.EMAIL_FROM }}
+      EMAIL_AUTH_CODE: ${{ secrets.EMAIL_AUTH_CODE }}
+      FORCE: ${{ github.event.inputs.force }}
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: check expiry window and send reminder
+        run: |
+          python - <<'PYEOF'
+          import os, smtplib, datetime
+          from email.mime.text import MIMEText
+          from email.utils import formataddr
+
+          EXPIRY = datetime.date(2027, 3, 1)
+          TO = "970515290@qq.com"
+          FORCE = (os.environ.get("FORCE") or "").strip() == "1"
+          today = datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=8))).date()
+          days = (EXPIRY - today).days
+
+          if not FORCE:
+              if days < 0:
+                  print("expired already, no reminder")
+                  raise SystemExit(0)
+              if days > 10:
+                  print("days=%d, not in window, skip" % days)
+                  raise SystemExit(0)
+
+          frm = (os.environ.get("EMAIL_FROM") or "").strip()
+          code = (os.environ.get("EMAIL_AUTH_CODE") or "").strip()
+          if not frm or not code:
+              print("missing EMAIL_FROM / EMAIL_AUTH_CODE secrets")
+              raise SystemExit(1)
+
+          days_txt = "今天到期" if days == 0 else ("还剩 %d 天" % days)
+          subject = "[提醒] 6位码服务器租期%s（2027-03-01）" % days_txt
+          body = "\n".join([
+              "服务器到期提醒：",
+              "",
+              "  服务器：43.240.158.9（6位码主链路 urs6）",
+              "  到期日：2027-03-01（%s）" % days_txt,
+              "  本提醒自 2027-02-19 起每日发送。",
+              "",
+              "到期前请三选一：",
+              "  1. 续费服务器；",
+              "  2. 把 urs6 链路迁回本机（本机是现成备用机）；",
+              "  3. 迁到新服务器并切换 worker sms6_relay 指向。",
+              "",
+              "逾期未处理，6位码会自动降级到本机链，再降级到 CF 机房（发码能力下降）。",
+          ])
+          msg = MIMEText(body, "plain", "utf-8")
+          msg["From"] = formataddr(("服务器到期提醒", frm))
+          msg["To"] = TO
+          msg["Subject"] = subject
+          s = smtplib.SMTP_SSL("smtp.qq.com", 465, timeout=30)
+          s.login(frm, code)
+          s.sendmail(frm, [TO], msg.as_string())
+          s.quit()
+          print("sent to %s: %s" % (TO, subject))
+          PYEOF

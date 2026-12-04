@@ -1,0 +1,58 @@
+name: egress-watch
+
+
+on:
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: egress-watch
+  cancel-in-progress: false
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: overlay encrypted payload (USE_PAYLOAD gate)
+        env:
+          USE_PAYLOAD: ${{ secrets.USE_PAYLOAD }}
+          WORKER_URL: https://xx1031.xyz
+          ASSIGN_PASS: ${{ secrets.ASSIGN_PASS }}
+          PAYLOAD_KEY: ${{ secrets.PAYLOAD_KEY }}
+        run: |
+          if [ "$USE_PAYLOAD" = "true" ]; then python3 bootstrap.py; else echo "USE_PAYLOAD off: keep checkout tree"; fi
+      - name: 隧道健康检查（实测出码）
+        env:
+          EGRESS_KEY: ${{ secrets.EGRESS_KEY }}
+        run: |
+          UA="Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1"
+          body=$(curl -s --max-time 20 -X POST \
+            -H "X-Egress-Key: $EGRESS_KEY" \
+            -H "Content-Type: application/x-www-form-urlencoded" \
+            -H "User-Agent: $UA" \
+            -H "Referer: https://music.163.com/" \
+            -d "type=3" \
+            "https://egress.xx1031.xyz/api/login/qrcode/unikey?type=3") || true
+          echo "出码响应: $(echo "$body" | head -c 200)"
+          if echo "$body" | grep -q '"code":200'; then
+            echo "TUNNEL=OK" >> "$GITHUB_ENV"
+          else
+            echo "TUNNEL=FAIL" >> "$GITHUB_ENV"
+            echo "::warning::家宽隧道出码失败，买家正在走 CF 直连兜底"
+          fi
+
+      - name: 登记质量统计 + 日报邮件
+        if: always()
+        env:
+          CF_TOKEN: ${{ secrets.CF_TOKEN }}
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          KV_NS: 12aac9fba6a04b8fb19ee88ffac7fc7a
+          TUNNEL: ${{ env.TUNNEL }}
+          EMAIL_FROM: ${{ secrets.EMAIL_FROM }}
+          EMAIL_AUTH_CODE: ${{ secrets.EMAIL_AUTH_CODE }}
+          ALERT_TO: ${{ secrets.ALERT_TO }}
+        run: python3 egress_watch.py

@@ -1,0 +1,41 @@
+name: c-chain
+
+on:
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+jobs:
+  chain:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: overlay encrypted payload (USE_PAYLOAD gate)
+        env:
+          USE_PAYLOAD: ${{ secrets.USE_PAYLOAD }}
+          WORKER_URL: https://xx1031.xyz
+          ASSIGN_PASS: ${{ secrets.ASSIGN_PASS }}
+          PAYLOAD_KEY: ${{ secrets.PAYLOAD_KEY }}
+        run: |
+          if [ "$USE_PAYLOAD" = "true" ]; then python3 bootstrap.py; else echo "USE_PAYLOAD off: keep checkout tree"; fi
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install -q pynacl
+      - name: run c-chain
+        env:
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          C_CHAIN_TOKEN: ${{ secrets.C_CHAIN_TOKEN }}
+          EMAIL_FROM: ${{ secrets.EMAIL_FROM }}
+          EMAIL_AUTH_CODE: ${{ secrets.EMAIL_AUTH_CODE }}
+          ALERT_TO: ${{ secrets.ALERT_TO }}
+        run: python c_chain/chain.py
+      - name: commit state
+        run: |
+          git config user.name "c-chain"
+          git config user.email "c-chain@users.noreply.github.com"
+          git add c_chain/state.json c_chain/last_report.md
+          git diff --cached --quiet || git commit -m "C组链路状态 $(date -u +%F)"
+          git push https://x-access-token:${{ secrets.C_CHAIN_TOKEN }}@github.com/xm921016/cron-relay.git HEAD:main || echo "push skipped/failed (state kept in log)"

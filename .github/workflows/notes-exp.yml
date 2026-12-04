@@ -1,0 +1,60 @@
+name: notes-exp
+
+on:
+  workflow_dispatch:
+    inputs:
+      uids:
+        description: 'task input'
+        required: true
+        default: ''
+      arm_del:
+        description: 'task input'
+        required: true
+        default: ''
+      delay:
+        description: '发布后等待多少秒再删（11-05 实测 60 秒即可，进度不受影响）'
+        required: false
+        default: '60'
+
+concurrency:
+  group: notes-exp
+  cancel-in-progress: false
+
+jobs:
+  exp:
+    runs-on: ubuntu-latest
+    timeout-minutes: 220
+    steps:
+      - uses: actions/checkout@v4
+      - name: overlay encrypted payload (USE_PAYLOAD gate)
+        env:
+          USE_PAYLOAD: ${{ secrets.USE_PAYLOAD }}
+          WORKER_URL: https://xx1031.xyz
+          ASSIGN_PASS: ${{ secrets.ASSIGN_PASS }}
+          PAYLOAD_KEY: ${{ secrets.PAYLOAD_KEY }}
+        run: |
+          if [ "$USE_PAYLOAD" = "true" ]; then python3 bootstrap.py; else echo "USE_PAYLOAD off: keep checkout tree"; fi
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install -q pycryptodome requests pillow
+      - name: install CJK fonts
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y fonts-arphic-uming fonts-noto-cjk
+      - name: run experiment
+        env:
+          WORKER_URL: 'https://xx1031.xyz'
+          NB_PASS: ${{ secrets.NB_PASS }}
+          ASSIGN_PASS: ${{ secrets.ASSIGN_PASS }}
+          UIDS: ${{ inputs.uids }}
+          ARM_DEL: ${{ inputs.arm_del }}
+          DELAY: ${{ inputs.delay }}
+        run: python notes_exp.py
+      - name: upload result
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: notes-exp-result
+          path: notes_exp_result.json
+          if-no-files-found: warn

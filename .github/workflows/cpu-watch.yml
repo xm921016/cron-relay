@@ -1,0 +1,41 @@
+name: cpu-watch
+
+
+on:
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "强制发信（通道自测）"
+        required: false
+        default: "false"
+
+jobs:
+  cpu:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: overlay encrypted payload (USE_PAYLOAD gate)
+        env:
+          USE_PAYLOAD: ${{ secrets.USE_PAYLOAD }}
+          WORKER_URL: https://xx1031.xyz
+          ASSIGN_PASS: ${{ secrets.ASSIGN_PASS }}
+          PAYLOAD_KEY: ${{ secrets.PAYLOAD_KEY }}
+        run: |
+          if [ "$USE_PAYLOAD" = "true" ]; then python3 bootstrap.py; else echo "USE_PAYLOAD off: keep checkout tree"; fi
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: check worker cpu
+        env:
+          CF_TOKEN: ${{ secrets.CF_TOKEN }}
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          ALERT_TO: ${{ secrets.ALERT_TO }}
+          CPU_THRESH_MS: '100'
+          EMAIL_FROM: ${{ secrets.EMAIL_FROM }}
+          EMAIL_AUTH_CODE: ${{ secrets.EMAIL_AUTH_CODE }}
+        run: |
+          if [ "${{ github.event.inputs.force }}" = "true" ]; then
+            python cpu_watch.py --force
+          else
+            python cpu_watch.py
+          fi

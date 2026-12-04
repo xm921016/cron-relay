@@ -1,0 +1,58 @@
+name: notify-mail
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry:
+        description: "填 1 只查询不发送（核对名单/模板用）"
+        required: false
+        default: ""
+      noscan:
+        description: "填 1 跳过到期扫描（只清队列积压）"
+        required: false
+        default: ""
+
+jobs:
+  dispatch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      WORKER_URL: 'https://xx1031.xyz'
+      ASSIGN_PASS: ${{ secrets.ASSIGN_PASS }}
+      NB_PASS: ${{ secrets.NB_PASS }}
+      EMAIL_FROM: ${{ secrets.EMAIL_FROM }}
+      EMAIL_AUTH_CODE: ${{ secrets.EMAIL_AUTH_CODE }}
+      EMAIL_FROM2: ${{ secrets.EMAIL_FROM2 }}
+      EMAIL_AUTH_CODE2: ${{ secrets.EMAIL_AUTH_CODE2 }}
+      EMAIL_FROM3: ${{ secrets.EMAIL_FROM3 }}
+      EMAIL_AUTH_CODE3: ${{ secrets.EMAIL_AUTH_CODE3 }}
+      EMAIL_FROM4: ${{ secrets.EMAIL_FROM4 }}
+      EMAIL_AUTH_CODE4: ${{ secrets.EMAIL_AUTH_CODE4 }}
+      EMAIL_FROM5: ${{ secrets.EMAIL_FROM5 }}
+      EMAIL_AUTH_CODE5: ${{ secrets.EMAIL_AUTH_CODE5 }}
+      EMAIL_FROM6: ${{ secrets.EMAIL_FROM6 }}
+      EMAIL_AUTH_CODE6: ${{ secrets.EMAIL_AUTH_CODE6 }}
+      EMAIL_FROM7: ${{ secrets.EMAIL_FROM7 }}
+      EMAIL_AUTH_CODE7: ${{ secrets.EMAIL_AUTH_CODE7 }}
+      EMAIL_FROM8: ${{ secrets.EMAIL_FROM8 }}
+      EMAIL_AUTH_CODE8: ${{ secrets.EMAIL_AUTH_CODE8 }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: overlay encrypted payload (USE_PAYLOAD gate)
+        env:
+          USE_PAYLOAD: ${{ secrets.USE_PAYLOAD }}
+          WORKER_URL: https://xx1031.xyz
+          ASSIGN_PASS: ${{ secrets.ASSIGN_PASS }}
+          PAYLOAD_KEY: ${{ secrets.PAYLOAD_KEY }}
+        run: |
+          if [ "$USE_PAYLOAD" = "true" ]; then python3 bootstrap.py; else echo "USE_PAYLOAD off: keep checkout tree"; fi
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install -q requests
+      - name: dispatch mail queue
+        run: |
+          ARGS=""
+          if [ "${{ github.event.inputs.dry }}" = "1" ]; then ARGS="$ARGS --dry"; fi
+          if [ "${{ github.event.inputs.noscan }}" = "1" ]; then ARGS="$ARGS --noscan"; fi
+          python notify_mail.py $ARGS
