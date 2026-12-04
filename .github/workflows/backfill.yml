@@ -225,10 +225,6 @@ jobs:
         if: always()
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          NODE010_TOKEN: ${{ secrets.NODE010_TOKEN }}
-          NODE011_TOKEN: ${{ secrets.NODE011_TOKEN }}
-          NODE013_TOKEN: ${{ secrets.NODE013_TOKEN }}
-          NODE014_TOKEN: ${{ secrets.NODE014_TOKEN }}
           NODE016_TOKEN: ${{ secrets.NODE016_TOKEN }}
           DRY_RUN: ${{ github.event.inputs.dry_run }}
         run: |
@@ -236,8 +232,7 @@ jobs:
           import json, os, re, urllib.error, urllib.request
           from datetime import datetime, timezone, timedelta
 
-          _SPEC = [("013", "xm921013"), ("014", "xm921014"), ("011", "xm921011"),
-                   ("010", "xm921010"), ("016", "xm921016")]
+          _SPEC = [("016", "xm921016")]
           FOLLOWERS = []
           for _name, _owner in _SPEC:
               _tok = (os.environ.get("NODE%s_TOKEN" % _name) or "").strip()
@@ -253,8 +248,8 @@ jobs:
                   with urllib.request.urlopen(_req, timeout=30) as _r:
                       pass
               except urllib.error.HTTPError as _e:
-                  if _e.code in (403, 404):
-                      print("::warning::[%s] %s relay-node HTTP %d（疑似封禁/无仓），本轮跳过" % (_name, _owner, _e.code))
+                  if _e.code in (401, 403, 404):
+                      print("::warning::[%s] %s relay-node HTTP %d（封禁/令牌失效/无仓），本轮跳过" % (_name, _owner, _e.code))
                       continue
                   raise
               FOLLOWERS.append({"name": _name, "owner": _owner, "repo": "relay-node", "tok": _tok})
