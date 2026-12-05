@@ -21,7 +21,7 @@ on:
         default: ''
 
 concurrency:
-  group: relay-run2
+  group: relay-run
   cancel-in-progress: false
 
 jobs:
