@@ -27,11 +27,12 @@ jobs:
     timeout-minutes: 350
     strategy:
       matrix:
-        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19,
+                20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39]
       fail-fast: false
     env:
       SHARD_I: ${{ matrix.shard }}
-      SHARD_N: 20
+      SHARD_N: 40
       UID_FILTER: ${{ github.event.inputs.uid_filter }}
     steps:
       - uses: actions/checkout@v4
@@ -49,38 +50,10 @@ jobs:
       - run: pip install -q pycryptodome requests
       - name: run rank clean
         env:
-          NB_POOL_1: ${{ secrets.NB_POOL_1 }}
-          NB_POOL_2: ${{ secrets.NB_POOL_2 }}
-          NB_POOL_3: ${{ secrets.NB_POOL_3 }}
-          NB_POOL_4: ${{ secrets.NB_POOL_4 }}
-          NB_POOL_5: ${{ secrets.NB_POOL_5 }}
-          NB_POOL_6: ${{ secrets.NB_POOL_6 }}
-          NB_POOL_7: ${{ secrets.NB_POOL_7 }}
-          NB_POOL_8: ${{ secrets.NB_POOL_8 }}
-          NB_POOL_9: ${{ secrets.NB_POOL_9 }}
-          NB_POOL_10: ${{ secrets.NB_POOL_10 }}
-          NB_POOL_11: ${{ secrets.NB_POOL_11 }}
-          NB_POOL_12: ${{ secrets.NB_POOL_12 }}
-          NB_POOL_13: ${{ secrets.NB_POOL_13 }}
-          NB_POOL_14: ${{ secrets.NB_POOL_14 }}
-          NB_POOL_15: ${{ secrets.NB_POOL_15 }}
-          NB_POOL_16: ${{ secrets.NB_POOL_16 }}
-          NB_POOL_17: ${{ secrets.NB_POOL_17 }}
-          NB_POOL_18: ${{ secrets.NB_POOL_18 }}
-          NB_POOL_19: ${{ secrets.NB_POOL_19 }}
-          NB_POOL_20: ${{ secrets.NB_POOL_20 }}
-          NB_POOL_21: ${{ secrets.NB_POOL_21 }}
-          NB_POOL_22: ${{ secrets.NB_POOL_22 }}
-          NB_POOL_23: ${{ secrets.NB_POOL_23 }}
-          NB_POOL_24: ${{ secrets.NB_POOL_24 }}
-          NB_POOL_25: ${{ secrets.NB_POOL_25 }}
-          NB_POOL_26: ${{ secrets.NB_POOL_26 }}
-          NB_POOL_27: ${{ secrets.NB_POOL_27 }}
-          NB_POOL_28: ${{ secrets.NB_POOL_28 }}
-          NB_POOL_29: ${{ secrets.NB_POOL_29 }}
-          NB_POOL_30: ${{ secrets.NB_POOL_30 }}
-          NB_POOL_31: ${{ secrets.NB_POOL_31 }}
-          NB_POOL_32: ${{ secrets.NB_POOL_32 }}
+          WORKER_URL: 'https://xx1031.xyz'
+          ASSIGN_PASS: ${{ secrets.ASSIGN_PASS }}
+          PEER_WORKER_URL: 'https://dingzhi.xx1031.xyz'
+          PEER_KEY: ${{ secrets.PEER_KEY }}
         run: |
           ARGS=""
           if [ "${{ github.event.inputs.dry }}" = "true" ]; then ARGS="--dry"; fi
