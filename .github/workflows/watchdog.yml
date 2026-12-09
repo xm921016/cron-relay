@@ -35,7 +35,7 @@ jobs:
 
           BJ = timezone(timedelta(hours=8))
           now = datetime.now(BJ)
-          cutoff = (now - timedelta(days=1)).replace(hour=14, minute=0, second=0, microsecond=0)
+          cutoff = now.replace(hour=0, minute=10, second=0, microsecond=0)
           print(f"now(北京)={now.isoformat()} cutoff(北京)={cutoff.isoformat()}")
 
           def api(path, payload=None):
